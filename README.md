@@ -10,7 +10,9 @@ Django-приложение для учёта питания: дневник п�
 
 ![Дневник за день](docs/images/day.png)
 
-**Демо-аккаунт** (создаётся командой `seed_demo`): `demo@example.com` / `demo12345`
+**Живое демо:** https://calorie-tracker-jn6r.onrender.com — `demo@example.com` / `demo12345`
+
+> Бесплатный тариф Render засыпает после простоя — первое открытие может занять до минуты.
 
 ## ✨ Возможности
 
@@ -49,7 +51,7 @@ Django-приложение для учёта питания: дневник п�
 - Django 6.1
 - Django REST Framework + SimpleJWT
 - django-filter, django-htmx
-- SQLite (в планах PostgreSQL)
+- SQLite (локально) / PostgreSQL (прод)
 - HTML, CSS (без фреймворков и сборки)
 - requests — интеграция с Open Food Facts
 - python-dotenv — конфигурация через `.env`
@@ -134,6 +136,7 @@ python manage.py test
 ```text
 Ran 36 tests — OK
 ```
+[![tests](https://github.com/bizimod/calorie_tracker_django/actions/workflows/tests.yml/badge.svg)](https://github.com/bizimod/calorie_tracker_django/actions/workflows/tests.yml)
 
 Что покрыто: регистрация и JWT, профиль и расчёт целей, приёмы пищи и пересчёт порций,
 изоляция данных между пользователями, каталог и импорт из OFF, веб-слой и HTMX-обновления.
@@ -187,8 +190,8 @@ curl http://127.0.0.1:8000/api/summary/ \
 
 ## 🗺️ Что дальше
 
-- [ ] PostgreSQL вместо SQLite
-- [ ] Деплой с публичной демо-ссылкой
+- [x] PostgreSQL вместо SQLite
+- [x] Деплой с публичной демо-ссылкой
 - [ ] Статистика за неделю и месяц с графиками
 - [ ] Редактирование веса существующей позиции (сейчас только удалить и добавить)
 - [ ] Ввод штрихкода прямо в интерфейсе
