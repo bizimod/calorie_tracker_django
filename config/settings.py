@@ -171,11 +171,11 @@ LOGOUT_REDIRECT_URL = 'login'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
+'''MAILERS = {
     'default': {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
-}
+}'''
 
 OPEN_FOOD_FACTS = {
     'BASE_URL': 'https://world.openfoodfacts.org',
