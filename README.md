@@ -3,7 +3,7 @@
 [![Django](https://img.shields.io/badge/Django-6.1.1-092E20?logo=django&logoColor=white)](https://www.djangoproject.com/)
 [![DRF](https://img.shields.io/badge/DRF-3.18.1-A30000)](https://www.django-rest-framework.org/)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/tests-36%20passed-brightgreen)](https://github.com/bizimod/calorie_tracker_django)
+[![tests](https://github.com/bizimod/calorie_tracker_django/actions/workflows/tests.yml/badge.svg)](https://github.com/bizimod/calorie_tracker_django/actions/workflows/tests.yml)
 
 Django-приложение для учёта питания: дневник по дням, расчёт КБЖУ, цели по калориям и макросам,
 поиск продуктов и импорт из Open Food Facts.
@@ -28,6 +28,7 @@ Django-приложение для учёта питания: дневник п�
 - Права: каталог читают все, меняет только staff
 - Админка для пользователей, продуктов и приёмов пищи
 - 36 тестов: авторизация, профиль, дневник, продукты, веб-слой
+- CI на GitHub Actions — тесты на каждый push
 
 <details>
 <summary>🖼️ Скриншоты (нажмите, чтобы развернуть)</summary>
@@ -52,9 +53,11 @@ Django-приложение для учёта питания: дневник п�
 - Django REST Framework + SimpleJWT
 - django-filter, django-htmx
 - SQLite (локально) / PostgreSQL (прод)
+- gunicorn, whitenoise — прод-сервер и статика
 - HTML, CSS (без фреймворков и сборки)
 - requests — интеграция с Open Food Facts
 - python-dotenv — конфигурация через `.env`
+- GitHub Actions — CI
 
 ## 🧠 Как считается КБЖУ
 
@@ -81,6 +84,7 @@ Django-приложение для учёта питания: дневник п�
 
 ```text
 calorie_tracker_django/
+├── .github/workflows/  # CI: тесты на каждый push
 ├── accounts/           # пользователь, профиль, авторизация
 ├── config/             # настройки Django, URL, API-роутер
 ├── diary/              # приёмы пищи, позиции, сводка
@@ -88,8 +92,10 @@ calorie_tracker_django/
 ├── products/           # каталог и Open Food Facts
 ├── static/css/         # стили
 ├── web/                # шаблоны, вьюхи, HTMX
-├── .env.example
+├── build.sh            # команды сборки на Render
+├── render.yaml         # инфраструктура Render: web-сервис + PostgreSQL
 ├── manage.py
+├── .env.example
 ├── README.md
 ├── requirements.txt
 └── requirements-dev.txt
@@ -126,6 +132,8 @@ python manage.py runserver
 | `DJANGO_SECRET_KEY` | да | — | секретный ключ Django |
 | `DJANGO_DEBUG` | нет | `False` | режим отладки (`True` для локалки) |
 | `DJANGO_ALLOWED_HOSTS` | нет | `localhost,127.0.0.1,::1` | разрешённые хосты через запятую |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | нет | — | доверенные домены для POST-форм (с `https://`) |
+| `DATABASE_URL` | нет | `sqlite:///db.sqlite3` | строка подключения к БД; на проде — PostgreSQL |
 
 ## 🧪 Тесты
 
@@ -136,7 +144,9 @@ python manage.py test
 ```text
 Ran 36 tests — OK
 ```
-[![tests](https://github.com/bizimod/calorie_tracker_django/actions/workflows/tests.yml/badge.svg)](https://github.com/bizimod/calorie_tracker_django/actions/workflows/tests.yml)
+
+Тесты запускаются на каждый push через GitHub Actions — конфигурация в
+`.github/workflows/tests.yml`, статус виден по бейджу вверху.
 
 Что покрыто: регистрация и JWT, профиль и расчёт целей, приёмы пищи и пересчёт порций,
 изоляция данных между пользователями, каталог и импорт из OFF, веб-слой и HTMX-обновления.
@@ -146,6 +156,21 @@ Ran 36 tests — OK
 ```bash
 pip install -r requirements-dev.txt
 ```
+
+## ☁️ Деплой
+
+Прод развёрнут на [Render](https://render.com): web-сервис + управляемый PostgreSQL.
+Вся конфигурация описана в `render.yaml` — инфраструктура создаётся одним Blueprint-синком.
+
+Во время сборки `build.sh` выполняет:
+
+1. `pip install -r requirements.txt`
+2. `python manage.py collectstatic --noinput`
+3. `python manage.py migrate`
+4. `python manage.py seed_demo`
+
+Приложение запускается под gunicorn, статику раздаёт whitenoise.
+Секретный ключ Render генерирует сам, `DATABASE_URL` подставляется из созданной базы.
 
 ## 🔌 API
 
@@ -192,7 +217,7 @@ curl http://127.0.0.1:8000/api/summary/ \
 
 - [x] PostgreSQL вместо SQLite
 - [x] Деплой с публичной демо-ссылкой
+- [x] CI на GitHub Actions
 - [ ] Статистика за неделю и месяц с графиками
 - [ ] Редактирование веса существующей позиции (сейчас только удалить и добавить)
 - [ ] Ввод штрихкода прямо в интерфейсе
-- [ ] CI на GitHub Actions
