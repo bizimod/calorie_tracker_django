@@ -185,8 +185,9 @@ LOGOUT_REDIRECT_URL = 'login'
 
 OPEN_FOOD_FACTS = {
     'BASE_URL': 'https://world.openfoodfacts.org',
-    'USER_AGENT': 'CalorieTracker/1.0 (bizi.mod@gamil.com)',
+    'USER_AGENT': 'CalorieTracker/1.0 (bizi.mod@gmail.com)',
     'TIMEOUT': 10,
+    'COUNTRY_CODE': 'ru',
 }
 
 CACHES = {

@@ -43,12 +43,13 @@ class OpenFoodFactsClient:
     def search(self, query, page_size: int = 10):
         url = f"{self.base_url}/cgi/search.pl"
         params = {
+            'cc': settings.OPEN_FOOD_FACTS['COUNTRY_CODE'],
             'search_terms': query,
             'search_simple': 1,
             'action': 'process',
             'json': 1,
             'page_size': page_size,
-            'fields': 'code,product_name,brands,nutriments'
+            'fields': 'code,product_name,product_name_ru,brands,nutriments'
         }
         try:
             r = self.session.get(url, params=params, timeout=self.timeout * 2)

@@ -25,7 +25,7 @@ def normalize_off_product(raw: dict) -> Optional[dict]:
         return None
 
     return {
-        'name': (raw.get('product_name') or '').strip() or 'Без названия',
+        'name': (raw.get('product_name') or raw.get('product_name_ru') or'').strip() or 'Без названия',
         'brand': (raw.get('brands') or '').split(',')[0].strip(),
         'barcode': raw.get('code', ''),
         'calories': calories or 0,
