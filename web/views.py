@@ -2,6 +2,7 @@ from datetime import date as date_cls, timedelta
 
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.db.models import Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -146,3 +147,88 @@ def register_view(request):
         login(request, user)
         return redirect('web:today')
     return render(request, 'registration/register.html', {'form': form})
+
+
+PERIOD_DAYS = {'week': 7, 'month': 30}
+
+
+@login_required
+def stats_view(request):
+    period = request.GET.get('period', 'week')
+    if period not in PERIOD_DAYS:
+        period = 'week'
+    days = PERIOD_DAYS[period]
+
+    today = timezone.localdate()
+    start = today - timedelta(days=days - 1)
+
+    items = MealItem.objects.filter(
+        meal__profile=request.user.profile,
+        meal__date__gte=start,
+        meal__date__lte=today,
+    )
+
+    rows = (
+        items.values('meal__date').annotate(
+            calories=Sum('calories'), proteins=Sum('proteins'), fats=Sum('fats'), carbs=Sum('carbs')
+        )
+    )
+    by_day = {r['meal__date']: r for r in rows}
+
+    chart = []
+    total = dict.fromkeys(NUTRIENTS, 0.0)
+    tracked_days = 0
+    for i in range(days):
+        day = start + timedelta(days=i)
+        row = by_day.get(day)
+        values = {k: round(float(row[k] or 0),1) if row else 0.0 for k in NUTRIENTS}
+        for k in NUTRIENTS:
+            total[k] += values[k]
+        if values['calories']:
+            tracked_days += 1
+        chart.append({'date':day,'values':values})
+
+    targets = request.user.profile.calculate_daily_targets() or {}
+    average = {k: round(total[k]/days, 1) for k in NUTRIENTS}
+
+    for c in chart:
+        v = c['values']
+        c['protein_kcal'] = round(v['proteins'] * 4, 1)
+        c['fat_kcal'] = round(v['fats'] * 9, 1)
+        c['carb_kcal'] = round(v['carbs'] * 4, 1)
+        c['macro_kcal'] = round(c['protein_kcal'] + c['fat_kcal'] + c['carb_kcal'], 1)
+
+    scale = max([c['macro_kcal'] for c in chart] + [targets.get('calories') or 0, 1])
+    for i, c in enumerate(chart):
+        c['height'] = round(c['macro_kcal'] / scale * 100)
+        c['label'] = period == 'week' or i % 5 == 0 or i == days - 1
+        if c['macro_kcal']:
+            c['p_pct'] = round(c['protein_kcal'] / c['macro_kcal'] * 100, 1)
+            c['f_pct'] = round(c['fat_kcal'] / c['macro_kcal'] * 100, 1)
+            c['c_pct'] = round(c['carb_kcal'] / c['macro_kcal'] * 100, 1)
+        else:
+            c['p_pct'] = c['f_pct'] = c['c_pct'] = 0
+
+    top_products = (
+        items.values('product__name', 'product__brand')
+        .annotate(
+            grams=Sum('weight_grams'), calories=Sum('calories'),
+            proteins=Sum('proteins'), fats=Sum('fats'), carbs=Sum('carbs'),
+        )
+        .order_by('-calories')[:5]
+    )
+
+    return render(request, 'web/stats.html', {
+        'period': period,
+        'days': days,
+        'start': start,
+        'end': today,
+        'chart': chart,
+        'tracked_days': tracked_days,
+        'total': {k: round(v, 1) for k, v in total.items()},
+        'average': average,
+        'targets': targets,
+        'average_percent': {k: _percent(average[k], targets.get(k)) for k in NUTRIENTS},
+        'target_line': round((targets.get('calories') or 0) / scale * 100),
+        'top_products': top_products,
+    })

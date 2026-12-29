@@ -1,0 +1,126 @@
+{% extends 'web/base.html' %}
+{% load l10n %}
+{% block content %}
+<section class="daybar">
+  <div class="date">
+    <strong>Статистика</strong>
+    <small>{{ start|date:"j E" }} — {{ end|date:"j E Y" }}</small>
+  </div>
+  <nav class="period-switch">
+    <a href="{% url 'web:stats' %}?period=week" class="{% if period == 'week' %}is-active{% endif %}">7 дней</a>
+    <a href="{% url 'web:stats' %}?period=month" class="{% if period == 'month' %}is-active{% endif %}">30 дней</a>
+  </nav>
+</section>
+
+<section class="summary">
+  <article class="cal">
+    <div class="row">
+      <span class="label">Среднее в день</span>
+      <span class="hint">записано {{ tracked_days }} из {{ days }} дней</span>
+    </div>
+    <div class="cal-value">
+      <strong>{{ average.calories|floatformat:"-1" }}</strong>
+      <span>/ {{ targets.calories|default:"—" }} ккал</span>
+    </div>
+    <div class="bar"><i style="width: {{ average_percent.calories|default:0 }}%"></i></div>
+  </article>
+
+  <article class="macros">
+    <div class="macro">
+      <span class="label">Белки</span>
+      <div class="macro-value">
+        <strong>{{ average.proteins|floatformat:"-1" }}</strong>
+        <span>/ {{ targets.proteins|default:"—" }} г</span>
+      </div>
+      <div class="bar"><i style="width: {{ average_percent.proteins|default:0 }}%"></i></div>
+    </div>
+    <div class="macro">
+      <span class="label">Жиры</span>
+      <div class="macro-value">
+        <strong>{{ average.fats|floatformat:"-1" }}</strong>
+        <span>/ {{ targets.fats|default:"—" }} г</span>
+      </div>
+      <div class="bar"><i style="width: {{ average_percent.fats|default:0 }}%"></i></div>
+    </div>
+    <div class="macro">
+      <span class="label">Углеводы</span>
+      <div class="macro-value">
+        <strong>{{ average.carbs|floatformat:"-1" }}</strong>
+        <span>/ {{ targets.carbs|default:"—" }} г</span>
+      </div>
+      <div class="bar"><i style="width: {{ average_percent.carbs|default:0 }}%"></i></div>
+    </div>
+  </article>
+</section>
+
+{% if not tracked_days %}
+  <p class="muted" style="margin-bottom:16px">
+    За этот период записей нет — добавь продукты в дневник.
+  </p>
+{% endif %}
+
+<article class="meal">
+  <header>
+    <h2>Калории по дням</h2>
+    <div class="chart-legend">
+      <span><i class="seg-dot seg-protein"></i>Белки</span>
+      <span><i class="seg-dot seg-fat"></i>Жиры</span>
+      <span><i class="seg-dot seg-carb"></i>Углеводы</span>
+      {% if targets.calories %}<span><i class="seg-dot seg-target"></i>цель</span>{% endif %}
+    </div>
+    <span class="kcal">всего {{ total.calories|floatformat:"-1" }} ккал</span>
+  </header>
+  <div class="chart">
+    <div class="chart-bars" style="--target: {{ target_line }}%">
+      {% for c in chart %}
+        <div class="chart-col" title="{{ c.date|date:'j E' }} — {{ c.values.calories|floatformat:'-1' }} ккал · Б {{ c.values.proteins|floatformat:'-1' }} · Ж {{ c.values.fats|floatformat:'-1' }} · У {{ c.values.carbs|floatformat:'-1' }}">
+          {% if c.height %}
+          <div class="chart-stack" style="height: {{ c.height }}%">
+            <div class="chart-seg seg-protein" style="height: {{ c.p_pct|unlocalize }}%"></div>
+            <div class="chart-seg seg-fat" style="height: {{ c.f_pct|unlocalize }}%"></div>
+            <div class="chart-seg seg-carb" style="height: {{ c.c_pct|unlocalize }}%"></div>
+          </div>
+          {% endif %}
+        </div>
+      {% endfor %}
+      {% if targets.calories %}<div class="chart-target"></div>{% endif %}
+    </div>
+    <div class="chart-labels">
+      {% for c in chart %}
+        <div class="chart-label">{% if c.label %}{{ c.date|date:"j" }}{% endif %}</div>
+      {% endfor %}
+    </div>
+  </div>
+</article>
+
+{% if top_products %}
+<article class="meal">
+  <header>
+    <h2>Топ продуктов за период</h2>
+    <span class="kcal">по калориям</span>
+  </header>
+  <table class="meal-table top-table">
+    <thead>
+      <tr><th>Продукт</th><th>Вес</th><th>Ккал</th><th>Б</th><th>Ж</th><th>У</th></tr>
+    </thead>
+    <tbody>
+    {% for p in top_products %}
+      <tr>
+        <td class="cell-name">
+          <span class="clamp" title="{{ p.product__name }}">{{ p.product__name }}</span>
+          {% if p.product__brand %}
+            <span class="brand-name clamp" title="{{ p.product__brand }}">{{ p.product__brand }}</span>
+          {% endif %}
+        </td>
+        <td>{{ p.grams|floatformat:"-1" }} г</td>
+        <td>{{ p.calories|floatformat:"-1" }}</td>
+        <td>{{ p.proteins|floatformat:"-1" }}</td>
+        <td>{{ p.fats|floatformat:"-1" }}</td>
+        <td>{{ p.carbs|floatformat:"-1" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</article>
+{% endif %}
+{% endblock %}

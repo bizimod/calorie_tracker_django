@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -119,3 +119,74 @@ class WebViewTest(TestCase):
         response = self.client.get(reverse('web:profile'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response,'Твои цели')
+
+class StatsViewTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email='stats@test.com', username='stats', password='pass12345'
+        )
+        self.client.force_login(self.user)
+        self.profile = self.user.profile
+        self.profile.weight = 80
+        self.profile.height = 180
+        self.profile.birth_date = date(2000, 1, 1)
+        self.profile.gender = 'male'
+        self.profile.activity = 'moderate'
+        self.profile.goal = 'maintain'
+        self.profile.save()
+
+        self.product = Product.objects.create(
+            name='Гречка', brand='', calories=100, proteins=10, fats=2, carbs=20,
+        )
+        self.today = timezone.localdate()
+
+    def _add_item(self, days_ago, weight=100, meal_type='breakfast'):
+        day = self.today - timedelta(days=days_ago)
+        meal, _ = Meal.objects.get_or_create(
+            profile=self.profile, date=day, meal_type=meal_type,
+        )
+        return MealItem.objects.create(meal=meal, product=self.product, weight_grams=weight)
+
+    def test_stats_requires_login(self):
+        self.client.logout()
+        response = self.client.get(reverse('web:stats'))
+        self.assertEqual(response.status_code, 302)
+
+    def test_stats_page_renders(self):
+        self._add_item(0, 200)
+        response = self.client.get(reverse('web:stats'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Статистика')
+
+    def test_week_includes_last_7_days_only(self):
+        self._add_item(0, 100)
+        self._add_item(6, 100)
+        self._add_item(7, 100)
+        response = self.client.get(reverse('web:stats'), {'period': 'week'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['days'], 7)
+        self.assertEqual(response.context['total']['calories'], 200)
+
+    def test_month_uses_30_days(self):
+        self._add_item(10, 100)
+        self._add_item(29, 100)
+        self._add_item(30, 100)
+        response = self.client.get(reverse('web:stats'), {'period': 'month'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['days'], 30)
+        self.assertEqual(response.context['total']['calories'], 200)
+
+    def test_stats_excludes_other_users(self):
+        other = User.objects.create_user(
+            email='other@test.com', username='other', password='pass12345'
+        )
+        meal = Meal.objects.create(profile=other.profile, date=self.today, meal_type='lunch')
+        MealItem.objects.create(meal=meal, product=self.product, weight_grams=100)
+
+        self._add_item(0, 100)
+        response = self.client.get(reverse('web:stats'))
+        self.assertEqual(response.context['total']['calories'], 100)
+
+    def test_stats_period_fallback(self):
+        response = self.client.get(reverse('web:stats'), {'period': 'year'})
+        self.assertEqual(response.context['period'], 'week')
